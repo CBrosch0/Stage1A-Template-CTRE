@@ -5,18 +5,20 @@
  */
 package first.robot;
 
-import org.wpilib.drive.DifferentialDrive;
-import org.wpilib.framework.OpModeRobot;
-import org.wpilib.hardware.bus.CANPort;
-import org.wpilib.hardware.imu.OnboardIMU;
-import org.wpilib.hardware.imu.OnboardIMU.MountOrientation;
-
 import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.controls.Follower;
 import com.ctre.phoenix6.hardware.TalonFX;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.MotorAlignmentValue;
+import first.robot.simulation.DrivetrainSim;
+import first.robot.simulation.FuelSim;
+import first.robot.simulation.SingleFlywheelSim;
+import org.wpilib.drive.DifferentialDrive;
+import org.wpilib.framework.OpModeRobot;
+import org.wpilib.hardware.bus.CANPort;
+import org.wpilib.hardware.imu.OnboardIMU;
+import org.wpilib.hardware.imu.OnboardIMU.MountOrientation;
 
 /**
  * The methods in this class are called automatically as described in the OpModeRobot documentation.
@@ -26,15 +28,36 @@ import com.ctre.phoenix6.signals.MotorAlignmentValue;
  * project.
  */
 public class Robot extends OpModeRobot {
-private final TalonFX leftLeader = new TalonFX(0, new CANBus(CANPort.CAN_S0));
-private final TalonFX leftFollower = new TalonFX(1, new CANBus(CANPort.CAN_S0));
-private final TalonFX rightLeader = new TalonFX(2, new CANBus(CANPort.CAN_S0));
-private final TalonFX rightFollower = new TalonFX(3, new CANBus(CANPort.CAN_S0));
 
-public final DifferentialDrive drivetrain =
-    new DifferentialDrive(leftLeader::setThrottle, rightLeader::setThrottle);
+  /**********************
+   * Drivetrain
+   **********************/
+  private final TalonFX leftLeader = new TalonFX(0, new CANBus(CANPort.CAN_S0));
 
-private final OnboardIMU imu = new OnboardIMU(MountOrientation.FLAT);
+  private final TalonFX leftFollower = new TalonFX(1, new CANBus(CANPort.CAN_S0));
+
+  private final TalonFX rightLeader = new TalonFX(2, new CANBus(CANPort.CAN_S0));
+  private final TalonFX rightFollower = new TalonFX(3, new CANBus(CANPort.CAN_S0));
+
+  public final DifferentialDrive drivetrain =
+      new DifferentialDrive(leftLeader::setThrottle, rightLeader::setThrottle);
+  private final DrivetrainSim drivetrainSim = new DrivetrainSim(leftLeader, rightLeader);
+
+  /**********************
+   * Feeder-Shooter
+   **********************/
+  public final TalonFX intakeLauncher = new TalonFX(4, new CANBus(CANPort.CAN_S0));
+
+  public final TalonFX feeder = new TalonFX(5, new CANBus(CANPort.CAN_S0));
+
+  private final SingleFlywheelSim intakeLauncherSim =
+      SingleFlywheelSim.forIntakeLauncher(intakeLauncher);
+  private final SingleFlywheelSim feederSim = SingleFlywheelSim.forFeeder(feeder);
+
+  /**********************
+   * Sensors
+   **********************/
+  private final OnboardIMU imu = new OnboardIMU(MountOrientation.FLAT);
 
   /**
    * This function is run when the robot is first started up and should be used for any
@@ -55,5 +78,10 @@ private final OnboardIMU imu = new OnboardIMU(MountOrientation.FLAT);
   }
 
   @Override
-  public void simulationPeriodic() {}
+  public void simulationPeriodic() {
+    drivetrainSim.periodic();
+    intakeLauncherSim.periodic();
+    feederSim.periodic();
+    FuelSim.periodic();
+  }
 }
